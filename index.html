@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>مجرة ياسمين</title>
+    <style>
+        body {
+            margin: 0; padding: 0; overflow: hidden;
+            background: #000; height: 100vh; width: 100vw;
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            font-family: 'Segoe UI', sans-serif; user-select: none;
+        }
+
+        #zoom-container {
+            position: relative; width: 100%; height: 100%;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        .universe-center { position: relative; display: flex; justify-content: center; align-items: center; }
+
+        .sun {
+            position: absolute; width: 85px; height: 85px;
+            background: radial-gradient(circle, #ff1e56 20%, #ff8800 60%, transparent 100%);
+            border-radius: 50%;
+            box-shadow: 0 0 60px 30px rgba(255, 30, 86, 0.4);
+            z-index: 100; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; font-size: 2.5rem;
+            animation: pulse-glow 2s infinite;
+        }
+
+        .orbit {
+            position: absolute; border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex; justify-content: center; align-items: center;
+            animation: rotate var(--duration) linear infinite;
+        }
+
+        .love-text {
+            position: absolute; top: -15px; white-space: nowrap;
+            font-weight: bold; font-size: 1.1rem;
+            text-shadow: 0 0 10px rgba(255,255,255,0.8);
+        }
+
+        .top-bar {
+            position: fixed; top: 20px; right: 10px; left: 10px;
+            display: flex; align-items: center; gap: 12px;
+            z-index: 1000; background: rgba(255, 255, 255, 0.08);
+            padding: 8px 15px; border-radius: 40px;
+            backdrop-filter: blur(15px); border: 1px solid rgba(255,255,255,0.15);
+            direction: rtl;
+        }
+
+        #music-control {
+            background: #ff1e56; border-radius: 50%;
+            width: 42px; height: 42px; display: flex; align-items: center;
+            justify-content: center; cursor: pointer; color: white; font-size: 18px;
+        }
+
+        .top-message {
+            color: #fff; font-size: 0.85rem; font-weight: bold; text-align: right;
+        }
+
+        #tariq-toast {
+            position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+            background: #ff1e56; color: white;
+            padding: 10px 20px; border-radius: 20px; display: none;
+            z-index: 4000; font-weight: bold; white-space: nowrap;
+        }
+
+        #secret-message {
+            display: none; position: fixed; top: 50%; left: 50%;
+            transform: translate(-50%, -50%); width: 85%; max-width: 380px;
+            background: rgba(15, 0, 10, 0.98); border: 2px solid #ff1e56;
+            border-radius: 25px; padding: 30px; color: white; text-align: center;
+            z-index: 3000; box-shadow: 0 0 50px rgba(255, 30, 86, 0.5);
+            backdrop-filter: blur(15px);
+        }
+
+        @keyframes rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes pulse-glow { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+
+        canvas { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+    <canvas id="stars"></canvas>
+
+    <div id="tariq-toast">هذا لك حبيبك طارق 🫵🙂</div>
+
+    <div class="top-bar">
+        <div id="music-control" onclick="toggleMusic()">🎵</div>
+        <div class="top-message">
+            أنتِ كل حياتي.. أنتِ كوكبي الخاص ❤️ <br>
+            كل سنة وأنتِ طيبة يا ماما 😘
+        </div>
+    </div>
+
+    <audio id="bg-music" loop>
+        <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3" type="audio/mpeg">
+    </audio>
+
+    <div id="secret-message">
+        <h2 style="color: #ff1e56;">ياسمينة قلبي ✨</h2>
+        <p id="typed-text" style="font-size: 1.1rem; line-height: 1.7;"></p>
+        <button style="background:#ff1e56; border:none; padding:10px 25px; border-radius:15px; font-weight:bold; color:white; cursor:pointer; margin-top:15px;" onclick="closeMessage()">أغلقي بحب</button>
+    </div>
+
+    <div id="zoom-container">
+        <div class="universe-center">
+            <div class="sun" onclick="openMessage(event)">❤️‍🔥</div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('stars');
+        const ctx = canvas.getContext('2d');
+        const typedContainer = document.getElementById('typed-text');
+        const tariqToast = document.getElementById('tariq-toast');
+        const secretMessage = document.getElementById('secret-message');
+        
+        const fullMessage = "أنتِ أجمل نجمة في هذه المجرة.. كل عام وأنتِ الحب والسعادة. لا تنسي أبداً أنكِ عالمي كله ومجرتي الخاصة. الـ ١٩ سنة دول بداية لأجمل سنين جاية سوا ❤️";
+
+        const data = ["ياسمين 🌸", "كب كيك 🧁", "لوليتا 🍭", "سمسمة 😘", "١٩ سنة حب 🎂", "نجمتي ✨", "كوكبي 🪐", "حبيبتي ❤️"];
+        const center = document.querySelector('.universe-center');
+        data.forEach((text, i) => {
+            const orbit = document.createElement('div');
+            orbit.className = 'orbit';
+            const size = 130 + (i * 45); 
+            orbit.style.width = size + 'px'; orbit.style.height = size + 'px';
+            orbit.style.setProperty('--duration', (15 + i * 4) + 's');
+            const span = document.createElement('span');
+            span.className = 'love-text'; span.innerText = text;
+            span.style.color = ['#ffffff', '#ffccd5', '#ffd166', '#a2d2ff'][i % 4];
+            orbit.appendChild(span);
+            center.appendChild(orbit);
+        });
+
+        function toggleMusic() {
+            const music = document.getElementById('bg-music');
+            const btn = document.getElementById('music-control');
+            if (music.paused) { music.play(); btn.innerText = "⏸️"; }
+            else { music.pause(); btn.innerText = "🎵"; }
+        }
+
+        let bdayTimer; 
+
+        function openMessage(e) {
+            tariqToast.style.display = 'block';
+            secretMessage.style.display = 'block';
+            typedContainer.innerHTML = "";
+            let i = 0;
+            function type() {
+                if (i < fullMessage.length) {
+                    typedContainer.innerHTML += fullMessage.charAt(i);
+                    i++; setTimeout(type, 50);
+                }
+            }
+            type();
+            
+            startContinuousBday();
+            launchCelebration(e); // الانفجار الأولي عند الضغط
+            
+            const music = document.getElementById('bg-music');
+            if (music.paused) { 
+                music.play().catch(error => console.log("Music play blocked."));
+                document.getElementById('music-control').innerText = "⏸️"; 
+            }
+        }
+
+        function startContinuousBday() {
+            bdayTimer = setInterval(() => {
+                createSideEmoji(0); 
+                createSideEmoji(window.innerWidth); 
+            }, 600); 
+        }
+
+        function createSideEmoji(startX) {
+            const bdayIcons = ["🎂", "🎁", "🎈", "🎊", "🎉", "🥳", "🧁", "✨", "❤️"];
+            const p = document.createElement('div');
+            p.style.position = 'fixed'; 
+            p.style.zIndex = '2000';
+            p.style.pointerEvents = 'none';
+            p.innerText = bdayIcons[Math.floor(Math.random() * bdayIcons.length)];
+            
+            p.style.left = startX + 'px'; 
+            p.style.top = Math.random() * window.innerHeight + 'px';
+            p.style.fontSize = '2.5rem'; 
+            p.style.opacity = '0';
+            p.style.transition = 'all 4s linear'; 
+            document.body.appendChild(p);
+            
+            setTimeout(() => {
+                p.style.opacity = '0.7';
+                const moveDist = startX === 0 ? 150 : -150;
+                p.style.transform = `translate(${moveDist}px, ${Math.random()*100 - 50}px) scale(1.2)`;
+            }, 50);
+
+            setTimeout(() => {
+                p.style.opacity = '0';
+                setTimeout(() => p.remove(), 1000);
+            }, 3000);
+        }
+
+        function closeMessage() { 
+            secretMessage.style.display = 'none'; 
+            tariqToast.style.display = 'none';
+            clearInterval(bdayTimer);
+        }
+
+        // إعدادات النجوم الجديدة والواضحة
+        let stars = [], particles = [], meteors = [];
+        function initCanvas() { 
+            canvas.width = window.innerWidth; 
+            canvas.height = window.innerHeight; 
+            stars = []; // إعادة إنشاء النجوم عند تغيير الحجم
+            for (let i = 0; i < 250; i++) { // زيادة العدد لـ 250 نجمة
+                stars.push({ 
+                    x: Math.random() * canvas.width, 
+                    y: Math.random() * canvas.height, 
+                    size: Math.random() * 2, // أحجام مختلفة
+                    opacity: Math.random(), 
+                    blink: Math.random() * 0.03 + 0.01 
+                });
+            }
+        }
+        initCanvas();
+
+        function createMeteor() {
+            if (meteors.length < 2) {
+                meteors.push({
+                    x: Math.random() * canvas.width,
+                    y: 0,
+                    size: Math.random() * 2 + 1,
+                    speed: Math.random() * 10 + 5,
+                    len: Math.random() * 80 + 50
+                });
+            }
+        }
+
+        window.addEventListener('mousemove', (e) => {
+            for(let i=0; i<2; i++) particles.push({ x:e.clientX, y:e.clientY, vx:(Math.random()-0.5)*2, vy:(Math.random()-0.5)*2, size:Math.random()*2, life:1 });
+        });
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // رسم النجوم بلمعان واضح
+            stars.forEach(s => {
+                s.opacity += s.blink; 
+                if(s.opacity > 1 || s.opacity < 0.3) s.blink *= -1;
+                ctx.fillStyle = `rgba(255, 255, 255, ${s.opacity})`;
+                ctx.shadowBlur = 5; // إضافة وهج للنجمة
+                ctx.shadowColor = "white";
+                ctx.beginPath(); 
+                ctx.arc(s.x, s.y, s.size, 0, Math.PI*2); 
+                ctx.fill();
+                ctx.shadowBlur = 0; // إيقاف الوهج للعناصر التالية
+            });
+
+            if (Math.random() < 0.02) createMeteor();
+            meteors.forEach((m, i) => {
+                m.x -= m.speed; m.y += m.speed;
+                ctx.strokeStyle = `rgba(255, 255, 255, 0.5)`;
+                ctx.lineWidth = m.size;
+                ctx.beginPath();
+                ctx.moveTo(m.x, m.y);
+                ctx.lineTo(m.x + m.len, m.y - m.len);
+                ctx.stroke();
+                if (m.y > canvas.height || m.x < 0) meteors.splice(i, 1);
+            });
+
+            particles.forEach((p, i) => {
+                p.x += p.vx; p.y += p.vy; p.life -= 0.02;
+                ctx.fillStyle = `rgba(255, 30, 86, ${p.life})`;
+                ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
+                if(p.life <= 0) particles.splice(i, 1);
+            });
+            requestAnimationFrame(draw);
+        }
+        draw();
+
+        function launchCelebration(e) {
+            const bdayIcons = ["🎂", "🎈", "🎉"];
+            for (let i = 0; i < 15; i++) {
+                const p = document.createElement('div');
+                p.style.position = 'fixed'; 
+                p.style.zIndex = '5000';
+                p.innerText = bdayIcons[Math.floor(Math.random() * bdayIcons.length)];
+                p.style.left = e.clientX + 'px'; 
+                p.style.top = e.clientY + 'px';
+                p.style.transition = 'all 1.5s ease-out';
+                document.body.appendChild(p);
+                setTimeout(() => {
+                    p.style.transform = `translate(${(Math.random()-0.5)*400}px, ${(Math.random()-0.5)*400}px) scale(0)`;
+                    p.style.opacity = '0';
+                }, 50);
+                setTimeout(() => p.remove(), 1500);
+            }
+        }
+        window.onresize = initCanvas;
+    </script>
+</body>
+</html>
